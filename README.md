@@ -48,6 +48,14 @@ Task Scheduler (6am / 1pm)
 ("Stripe" OR "Airbnb" OR "Netflix" OR "Spotify") hiring ("machine learning" OR "evals" OR "AI quality")
 ```
 
+Recruiting agencies listed in `AGENCIES` in `config.py` (Harnham and Robert
+Half) get their own search, without the word "hiring", because their
+recruiters write "my client is looking for…" or "I'm recruiting for…":
+
+```
+("Harnham" OR "Robert Half") ("data scientist" OR "data engineer" OR "analytics engineer" OR "data analyst")
+```
+
 Six generic searches also run every time, such as
 `"I'm hiring" ("data scientist" OR "data engineer" OR …)`. They use first-person
 phrases ("my team", "I'm hiring") because that is how hiring managers write. Data searches run in
@@ -68,6 +76,13 @@ so alternating halves the load without missing anything.
   such as "5 years of X experience", doesn't count.
 - It's US-based, judged from places in the post, the headline and any attached
   job card (`US_FILTER=soft|strict|off`).
+
+Agency searches are the exception: a post from a recruiter whose headline
+names the agency may be for a client, a contract role, or a list of open
+roles, so the agency, contract, job-list and job-seeker checks are skipped.
+"My client is looking for" counts as a hiring phrase. The other checks still
+apply, including target role and US location. These posts appear in the email
+under "Harnham (agency)" or "Robert Half (agency)".
 
 ## Engineering notes
 
@@ -140,7 +155,7 @@ as possible after a scheduled start is missed".
 | `--dry-run` | Print matches; don't email or save state |
 | `--part auto/data/ai/all` | Which company searches to run (auto: data before noon, ai after) |
 | `--limit-batches N` | Only search the first N company groups |
-| `--skip-generic` / `--skip-companies` | Skip one part of the search |
+| `--skip-generic` / `--skip-companies` / `--skip-agencies` | Skip one part of the search |
 | `--headed` | Show the browser window |
 | `US_FILTER` | `soft` (default), `strict`, or `off` |
 | `LINKEDIN_MIN_DELAY_MS` / `LINKEDIN_MAX_DELAY_MS` | Pause between searches (default 20000–45000) |
@@ -151,7 +166,7 @@ as possible after a scheduled start is missed".
 ```
 main.py       orchestration: searches, filters, dedup, email, state
 scraper.py    browser session, search, post extraction, filters
-config.py     queries, 7-term validation, company list loading
+config.py     queries, 7-term validation, company and agency lists
 relevance.py  is it really a data/AI hiring post? (edit TARGET_ROLES here)
 location.py   US / non-US classification from free text
 notify.py     email digest and alerts

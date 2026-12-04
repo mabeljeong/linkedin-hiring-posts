@@ -40,6 +40,13 @@ HIRING_RE = re.compile(
     r"|\bcome (?:work|join)\b|\bopen (?:role|position|req)s?\b|\b(?:new |job )opening",
     re.I,
 )
+# How agency recruiters announce a role for a client (only used for agency posts).
+AGENCY_HIRING_RE = re.compile(
+    r"\b(?:my|our) client\b|\bclient (?:of (?:ours|mine) )?(?:is|are)\b|"
+    r"\b(?:i['’]?m|i am|we['’]?re|we are) (?:currently |now |also |actively )?(?:working|partnering|partnered) (?:with|on|alongside)\b|"
+    r"\b(?:recruiting|searching|looking|seeking) for\b|\b(?:is|are) (?:currently |now |actively )?(?:looking|seeking|searching) (?:for|to (?:hire|add))\b",
+    re.I,
+)
 FIRST_PERSON_RE = re.compile(
     r"\bmy\b(?: own)?(?: \w+){0,4} team|\bi['’]?m (?:\w+ )?(?:hiring|looking for|growing)|"
     r"\bi am (?:\w+ )?(?:hiring|looking for)|\breport(?:ing|s)? to me\b|\bwork(?:ing)? (?:directly )?with me\b",
@@ -97,13 +104,17 @@ def _norm(text: str) -> str:
     return unicodedata.normalize("NFKC", text)
 
 
-def announces_target_role(text: str) -> bool:
-    """True if a hiring phrase and a target job title are close together."""
+def announces_target_role(text: str, agency: bool = False) -> bool:
+    """True if a hiring phrase and a target job title are close together.
+    With agency=True, agency phrasing ("my client is looking for") counts too."""
     text = _norm(text)
     roles = [m.span() for m in ROLE_RE.finditer(text)]
     if not roles:
         return False
-    for n, h in enumerate(HIRING_RE.finditer(text)):
+    phrases = list(HIRING_RE.finditer(text))
+    if agency:
+        phrases = sorted(phrases + list(AGENCY_HIRING_RE.finditer(text)), key=lambda m: m.start())
+    for n, h in enumerate(phrases):
         # "I'm hiring a Product Manager ... with our data scientists": the first
         # title after the first hiring phrase is the job.
         other = OTHER_JOB_RE.search(text, h.end(), h.end() + HIRING_WINDOW) if n == 0 else None
@@ -120,18 +131,22 @@ def announces_target_role(text: str) -> bool:
     return False
 
 
-def reject_reason(post: Post) -> str:
-    """Why a post isn't worth emailing, or "" if it is."""
+def reject_reason(post: Post, agency: bool = False) -> str:
+    """Why a post isn't worth emailing, or "" if it is.
+
+    agency=True is for recruiters at an agency in config.AGENCIES: client roles,
+    contract roles, and "here are 5 roles I'm working on" posts are what's wanted.
+    """
     headline, text = _norm(post.headline), _norm(post.text)
     if GIG_RE.search(f"{headline} {text}"):
         return "gig work"
     if GIG_PLATFORM_RE.search(text) and not GIG_PLATFORM_RE.search(headline):
         return "gig work"
-    if AGENCY_HEADLINE_RE.search(headline) or AGENCY_TEXT_RE.search(text):
+    if not agency and (AGENCY_HEADLINE_RE.search(headline) or AGENCY_TEXT_RE.search(text)):
         return "agency/contract"
-    if CREATOR_RE.search(headline) or LISTICLE_RE.search(text):
+    if not agency and (CREATOR_RE.search(headline) or LISTICLE_RE.search(text)):
         return "job-list post"
-    if not announces_target_role(text):
+    if not announces_target_role(text, agency):
         return "no target role being hired"
     return ""
 

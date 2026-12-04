@@ -58,6 +58,21 @@ EXAMPLE_COMPANIES: dict[str, tuple[str, ...]] = {
 }
 COMPANIES_PATH = Path(__file__).parent / "companies.json"
 
+# Recruiting agencies whose recruiters' posts are wanted, even though they are
+# for a client ("my client is looking for a Senior Data Scientist") and often
+# contract. Posts count only if the author's headline names the agency (or the
+# post is about hiring for it), and the usual agency/contract filters are off
+# for them. Same format as companies.json.
+AGENCIES: dict[str, tuple[str, ...]] = {
+    "Harnham": ("Harnham",),
+    "Robert Half": ("Robert Half",),
+}
+# No "hiring" here: agency recruiters write "recruiting for", "my client is...".
+AGENCY_QUERY_TEMPLATES: dict[str, str] = {
+    "data": '{company} ("data scientist" OR "data engineer" OR "analytics engineer" OR "data analyst")',
+    "ai": '{company} ("machine learning" OR "AI engineer" OR "applied scientist" OR "MLOps")',
+}
+
 
 def load_companies() -> dict[str, tuple[str, ...]]:
     if not COMPANIES_PATH.exists():
@@ -69,8 +84,8 @@ def load_companies() -> dict[str, tuple[str, ...]]:
 COMPANIES = load_companies()
 
 
-def company_batches() -> list[dict[str, tuple[str, ...]]]:
-    items = list(COMPANIES.items())
+def company_batches(companies: dict[str, tuple[str, ...]] = COMPANIES) -> list[dict[str, tuple[str, ...]]]:
+    items = list(companies.items())
     return [dict(items[i : i + COMPANY_BATCH_SIZE]) for i in range(0, len(items), COMPANY_BATCH_SIZE)]
 
 
@@ -89,6 +104,10 @@ def validate_queries() -> None:
         template.format(company=company_keyword(batch))
         for batch in company_batches()
         for template in COMPANY_QUERY_TEMPLATES.values()
+    ] + [
+        template.format(company=company_keyword(batch))
+        for batch in company_batches(AGENCIES)
+        for template in AGENCY_QUERY_TEMPLATES.values()
     ]
     too_long = [q for q in queries if query_terms(q) > MAX_QUERY_TERMS]
     if too_long:

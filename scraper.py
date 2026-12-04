@@ -41,7 +41,7 @@ class Post:
     card_text: str  # everything on the card, incl. attached job (title, company, location)
     posted_label: str
     query: str
-    section: str  # "company" or "generic"
+    section: str  # "company", "agency", or "generic"
     profile_url: str = ""
     job_url: str = ""
     link: str = ""  # post link from "Copy link to post"; only fetched for posts we email
