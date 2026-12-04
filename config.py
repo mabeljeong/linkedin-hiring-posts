@@ -66,6 +66,8 @@ COMPANIES_PATH = Path(__file__).parent / "companies.json"
 AGENCIES: dict[str, tuple[str, ...]] = {
     "Harnham": ("Harnham",),
     "Robert Half": ("Robert Half",),
+    # Written "INSPYR Solutions" or "Inspyr Solutions"; aliases match as written or in capitals.
+    "INSPYR Solutions": ("INSPYR", "Inspyr"),
 }
 # No "hiring" here: agency recruiters write "recruiting for", "my client is...".
 AGENCY_QUERY_TEMPLATES: dict[str, str] = {

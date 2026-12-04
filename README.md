@@ -48,12 +48,12 @@ Task Scheduler (6am / 1pm)
 ("Stripe" OR "Airbnb" OR "Netflix" OR "Spotify") hiring ("machine learning" OR "evals" OR "AI quality")
 ```
 
-Recruiting agencies listed in `AGENCIES` in `config.py` (Harnham and Robert
-Half) get their own search, without the word "hiring", because their
+Recruiting agencies listed in `AGENCIES` in `config.py` (Harnham, Robert
+Half and INSPYR Solutions) get their own search, without the word "hiring", because their
 recruiters write "my client is looking for…" or "I'm recruiting for…":
 
 ```
-("Harnham" OR "Robert Half") ("data scientist" OR "data engineer" OR "analytics engineer" OR "data analyst")
+("Harnham" OR "Robert Half" OR "INSPYR") ("data scientist" OR "data engineer" OR "analytics engineer" OR "data analyst")
 ```
 
 Six generic searches also run every time, such as
@@ -82,7 +82,7 @@ names the agency may be for a client, a contract role, or a list of open
 roles, so the agency, contract, job-list and job-seeker checks are skipped.
 "My client is looking for" counts as a hiring phrase. The other checks still
 apply, including target role and US location. These posts appear in the email
-under "Harnham (agency)" or "Robert Half (agency)".
+under the agency's name, such as "Harnham (agency)".
 
 ## Engineering notes
 
