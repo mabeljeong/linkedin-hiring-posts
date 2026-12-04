@@ -70,9 +70,15 @@ NON_US_PLACES = (
     "Qatar", "Doha", "Kuwait", "Bahrain", "Oman", "Jordan", "Ghana", "Accra",
     "Jaipur", "Indore", "Coimbatore", "Kochi", "Trivandrum", "Thane", "Vadodara",
     "Islamabad", "Pakistan", "Karachi", "Lahore", "Bangladesh", "Dhaka", "Sri Lanka",
+    # Common in agency (Harnham, Robert Half) posts. Birmingham, Bristol and
+    # Cambridge are left out: they are US places too (and Bristol Myers Squibb).
+    "Brisbane", "Perth", "Adelaide", "Canberra", "Gold Coast", "Leeds", "Glasgow",
+    "Belfast", "Cardiff", "Nottingham", "Sheffield", "Liverpool", "Benelux", "DACH", "Nordics",
 )
 # Pay and hiring terms only used outside the US.
-NON_US_TERMS_RE = re.compile(r"[₹€£]|[а-яА-Я]{4}|\bLPA\b|\blakhs?\b|\bCTC\b|\bnotice period\b|\bINR\b", re.I)
+NON_US_TERMS_RE = re.compile(
+    r"[₹€£]|[а-яА-Я]{4}|\bLPA\b|\blakhs?\b|\bCTC\b|\bnotice period\b|\bINR\b|\+ ?super\b|\bsuperannuation\b", re.I
+)
 # "JOIN US" / "with US" in capitals is a pronoun, not a country.
 PRONOUN_US_RE = re.compile(r"\b(?:JOIN|WITH|CONTACT|ABOUT|TO|FOR|FOLLOW|WORK WITH) US\b")
 NON_US_TOKENS_CS = ("UK", "UAE", "EMEA", "APAC", "LATAM", "EU", "ANZ")

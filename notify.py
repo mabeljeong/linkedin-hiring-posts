@@ -60,12 +60,18 @@ def _snippet(text: str) -> str:
 
 
 def _group(posts: list[Post]) -> list[tuple[str, list[Post]]]:
-    """Target companies first (alphabetical), then generic results from people
-    hiring for their own team, then other generic results. US posts come first."""
+    """Target companies and agencies first (alphabetical), then generic results
+    from people hiring for their own team, then other generic results. US posts
+    come first."""
     last = ("Hiring managers", "Recruiters and others")
     groups: dict[str, list[Post]] = {}
     for p in posts:
-        key = p.company if p.section == "company" else last[0 if is_hiring_manager(p) else 1]
+        if p.section == "company":
+            key = p.company
+        elif p.section == "agency":
+            key = f"{p.company} (agency)"
+        else:
+            key = last[0 if is_hiring_manager(p) else 1]
         groups.setdefault(key, []).append(p)
     ordered = sorted(k for k in groups if k not in last) + [k for k in last if k in groups]
     return [(k, sorted(groups[k], key=lambda p: p.region != "us")) for k in ordered]

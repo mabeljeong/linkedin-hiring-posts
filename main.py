@@ -23,7 +23,15 @@ import traceback
 from dataclasses import replace
 from pathlib import Path
 
-from config import COMPANY_QUERY_TEMPLATES, GENERIC_QUERIES, company_batches, company_keyword, validate_queries
+from config import (
+    AGENCIES,
+    AGENCY_QUERY_TEMPLATES,
+    COMPANY_QUERY_TEMPLATES,
+    GENERIC_QUERIES,
+    company_batches,
+    company_keyword,
+    validate_queries,
+)
 from location import classify_location
 from relevance import reject_reason
 from notify import MissingCredentialsError, send_alert_email, send_new_posts_email
@@ -89,38 +97,50 @@ def collect_posts(
     parts: list[str],
     skip_generic: bool,
     seen_ids: set[str],
+    agency_batches: list[dict[str, tuple[str, ...]]] = (),
 ) -> tuple[set[str], list[Post]]:
     """Return (ids of every post seen, new posts that passed the filters).
 
-    Company searches run first so a post found by both gets its company label.
+    Company searches run first, then agency searches, then generic ones, so a
+    post found by more than one keeps the most specific label.
     """
     all_ids: set[str] = set()
     run_keys: set[str] = set()  # keys of posts already kept in this run
     found: dict[str, Post] = {}
-    searches: list[tuple[str, str, dict[str, tuple[str, ...]]]] = []
+    # (query, log tag, section, companies the post must belong to)
+    searches: list[tuple[str, str, str, dict[str, tuple[str, ...]]]] = []
     for i, batch in enumerate(batches, 1):
         for label in parts:
             template = COMPANY_QUERY_TEMPLATES[label]
-            searches.append((template.format(company=company_keyword(batch)), f"batch{i}/{label}", batch))
+            searches.append((template.format(company=company_keyword(batch)), f"batch{i}/{label}", "company", batch))
+    for batch in agency_batches:
+        for label in parts:
+            template = AGENCY_QUERY_TEMPLATES[label]
+            searches.append((template.format(company=company_keyword(batch)), f"agency/{label}", "agency", batch))
     if not skip_generic:
-        searches += [(q, "generic", {}) for q in GENERIC_QUERIES]
+        searches += [(q, "generic", "generic", {}) for q in GENERIC_QUERIES]
 
-    for n, (query, tag, batch) in enumerate(searches, 1):
+    for n, (query, tag, section, batch) in enumerate(searches, 1):
         if n > 1:
             _pause(page)
 
         stats: Counter[str] = Counter()
 
-        def select(p: Post, batch=batch, stats=stats) -> Post | None:
+        def select(p: Post, batch=batch, stats=stats, agency=section == "agency") -> Post | None:
             stats["read"] += 1
             keys = p.dedup_keys
             if any(k in seen_ids or k in run_keys for k in keys):
                 stats["already seen"] += 1
                 return None
-            if not is_person_post(p) or is_promoted(p) or is_job_seeker(p) or is_staffing(p):
+            if not is_person_post(p) or is_promoted(p):
                 stats["company page/ad/job seeker/staffing"] += 1
                 return None
-            reason = reject_reason(p)
+            # Agency recruiters write "contract, W2" and "looking for a new role?";
+            # for their posts those don't mean staffing spam or a job seeker.
+            if not agency and (is_job_seeker(p) or is_staffing(p)):
+                stats["company page/ad/job seeker/staffing"] += 1
+                return None
+            reason = reject_reason(p, agency=agency)
             if reason:
                 stats[reason] += 1
                 return None
@@ -132,12 +152,12 @@ def collect_posts(
             if batch:
                 company = next((name for name, aliases in batch.items() if works_at_or_hiring_for(p, aliases)), "")
                 if not company:
-                    stats["not a target company"] += 1
+                    stats["not a target agency" if agency else "not a target company"] += 1
                     return None
             return replace(p, company=company, region=region)
 
         try:
-            ids, kept = search_posts(page, query, section="company" if batch else "generic", select=select)
+            ids, kept = search_posts(page, query, section=section, select=select)
         except NotAuthenticatedError:
             raise
         except Exception as exc:
@@ -195,20 +215,23 @@ def run(
     limit_batches: int | None,
     skip_generic: bool,
     skip_companies: bool,
+    skip_agencies: bool = False,
 ) -> int:
     seen_ids = load_seen_ids()
     print(f"[state] Loaded {len(seen_ids)} previously-seen post ids")
 
     validate_queries()
     batches = [] if skip_companies else company_batches()[:limit_batches]
+    agency_batches = [] if skip_agencies else company_batches(AGENCIES)
     parts = resolve_parts(part)
     print(f"[plan] company searches: {', '.join(parts)} x {len(batches)} batches"
+          f"{f' + agencies ({len(AGENCIES)})' if agency_batches else ''}"
           f"{'' if skip_generic else ' + generic'}")
 
     with launch_browser(PROFILE_DIR, headless=not headed) as page:
         try:
             check_auth(page)
-            all_ids, new_posts = collect_posts(page, batches, parts, skip_generic, seen_ids)
+            all_ids, new_posts = collect_posts(page, batches, parts, skip_generic, seen_ids, agency_batches)
         except NotAuthenticatedError as exc:
             print(f"[linkedin] ERROR: {exc}")
             if not dry_run:
@@ -261,11 +284,15 @@ def main() -> int:
     ap.add_argument("--limit-batches", type=int, default=None, help="Only search the first N company batches.")
     ap.add_argument("--skip-generic", action="store_true", help="Skip the generic (no-company) searches.")
     ap.add_argument("--skip-companies", action="store_true", help="Skip the per-company searches.")
+    ap.add_argument("--skip-agencies", action="store_true", help="Skip the recruiting-agency searches.")
     args = ap.parse_args()
     if args.login:
         return login(PROFILE_DIR)
     try:
-        return run(args.dry_run, args.headed, args.part, args.limit_batches, args.skip_generic, args.skip_companies)
+        return run(
+            args.dry_run, args.headed, args.part, args.limit_batches,
+            args.skip_generic, args.skip_companies, args.skip_agencies,
+        )
     except Exception:
         err = traceback.format_exc()
         print(err)
