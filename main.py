@@ -25,6 +25,7 @@ from pathlib import Path
 
 from config import (
     AGENCIES,
+    AGENCY_BATCH_SIZE,
     AGENCY_QUERY_TEMPLATES,
     COMPANY_QUERY_TEMPLATES,
     GENERIC_QUERIES,
@@ -113,10 +114,10 @@ def collect_posts(
         for label in parts:
             template = COMPANY_QUERY_TEMPLATES[label]
             searches.append((template.format(company=company_keyword(batch)), f"batch{i}/{label}", "company", batch))
-    for batch in agency_batches:
+    for i, batch in enumerate(agency_batches, 1):
         for label in parts:
             template = AGENCY_QUERY_TEMPLATES[label]
-            searches.append((template.format(company=company_keyword(batch)), f"agency/{label}", "agency", batch))
+            searches.append((template.format(company=company_keyword(batch)), f"agency{i}/{label}", "agency", batch))
     if not skip_generic:
         searches += [(q, "generic", "generic", {}) for q in GENERIC_QUERIES]
 
@@ -222,7 +223,7 @@ def run(
 
     validate_queries()
     batches = [] if skip_companies else company_batches()[:limit_batches]
-    agency_batches = [] if skip_agencies else company_batches(AGENCIES)
+    agency_batches = [] if skip_agencies else company_batches(AGENCIES, AGENCY_BATCH_SIZE)
     parts = resolve_parts(part)
     print(f"[plan] company searches: {', '.join(parts)} x {len(batches)} batches"
           f"{f' + agencies ({len(AGENCIES)})' if agency_batches else ''}"

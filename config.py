@@ -68,7 +68,10 @@ AGENCIES: dict[str, tuple[str, ...]] = {
     "Robert Half": ("Robert Half",),
     # Written "INSPYR Solutions" or "Inspyr Solutions"; aliases match as written or in capitals.
     "INSPYR Solutions": ("INSPYR", "Inspyr"),
+    "Danta Technologies": ("Danta",),
 }
+# Agency queries carry 4 role terms, so 3 agencies per search stays within MAX_QUERY_TERMS.
+AGENCY_BATCH_SIZE = 3
 # No "hiring" here: agency recruiters write "recruiting for", "my client is...".
 AGENCY_QUERY_TEMPLATES: dict[str, str] = {
     "data": '{company} ("data scientist" OR "data engineer" OR "analytics engineer" OR "data analyst")',
@@ -86,9 +89,11 @@ def load_companies() -> dict[str, tuple[str, ...]]:
 COMPANIES = load_companies()
 
 
-def company_batches(companies: dict[str, tuple[str, ...]] = COMPANIES) -> list[dict[str, tuple[str, ...]]]:
+def company_batches(
+    companies: dict[str, tuple[str, ...]] = COMPANIES, size: int = COMPANY_BATCH_SIZE
+) -> list[dict[str, tuple[str, ...]]]:
     items = list(companies.items())
-    return [dict(items[i : i + COMPANY_BATCH_SIZE]) for i in range(0, len(items), COMPANY_BATCH_SIZE)]
+    return [dict(items[i : i + size]) for i in range(0, len(items), size)]
 
 
 def company_keyword(batch: dict[str, tuple[str, ...]]) -> str:
@@ -108,13 +113,13 @@ def validate_queries() -> None:
         for template in COMPANY_QUERY_TEMPLATES.values()
     ] + [
         template.format(company=company_keyword(batch))
-        for batch in company_batches(AGENCIES)
+        for batch in company_batches(AGENCIES, AGENCY_BATCH_SIZE)
         for template in AGENCY_QUERY_TEMPLATES.values()
     ]
     too_long = [q for q in queries if query_terms(q) > MAX_QUERY_TERMS]
     if too_long:
         raise ValueError(
             f"{len(too_long)} queries exceed {MAX_QUERY_TERMS} quoted terms, which makes "
-            f"LinkedIn return no results. Lower COMPANY_BATCH_SIZE or role terms. "
+            f"LinkedIn return no results. Lower COMPANY_BATCH_SIZE, AGENCY_BATCH_SIZE or role terms. "
             f"First: {too_long[0]}"
         )
