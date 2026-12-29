@@ -31,7 +31,8 @@ US_CITIES = (
     "Raleigh", "Durham", "Nashville", "Phoenix", "Salt Lake City",
     "Minneapolis", "Detroit", "Columbus", "Cincinnati", "St. Louis",
     "Kansas City", "Omaha", "Lincoln, NE", "Washington, DC", "Washington DC",
-    "D.C.", "Arlington", "Baltimore", "Richmond",
+    "D.C.", "Arlington", "Baltimore", "Richmond", "Newport Beach", "Santa Monica",
+    "Santa Clara", "Redwood City", "Scottsdale", "Ann Arbor",
 )
 
 # Case-sensitive tokens (would false-match as ordinary words otherwise).
@@ -74,11 +75,43 @@ NON_US_PLACES = (
     # Cambridge are left out: they are US places too (and Bristol Myers Squibb).
     "Brisbane", "Perth", "Adelaide", "Canberra", "Gold Coast", "Leeds", "Glasgow",
     "Belfast", "Cardiff", "Nottingham", "Sheffield", "Liverpool", "Benelux", "DACH", "Nordics",
+    "Enschede",
 )
-# Pay and hiring terms only used outside the US.
+# Pay and hiring terms only used outside the US, including Indian hiring
+# jargon ("#Immediatejoiners", "salary no bar", "join within 15 days").
 NON_US_TERMS_RE = re.compile(
-    r"[₹€£]|[а-яА-Я]{4}|\bLPA\b|\blakhs?\b|\bCTC\b|\bnotice period\b|\bINR\b|\+ ?super\b|\bsuperannuation\b", re.I
+    r"[₹€£]|\bLPA\b|\blakhs?\b|\bCTC\b|\bnotice period\b|\bINR\b|\+ ?super\b|\bsuperannuation\b|"
+    r"\bimmediate ?joiners?\b|\bsalary ?no ?bar\b|\bjoin (?:with)?in (?:under )?\d+ days\b",
+    re.I,
 )
+# A post written in a non-Latin script: Cyrillic, Hebrew, Arabic, Devanagari,
+# Thai, Hangul, Japanese kana, Chinese. Four letters in a row, so a stray
+# character in a name or an emoji doesn't count.
+NON_LATIN_RE = re.compile(
+    r"[\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]{4}"
+)
+# Hiring people of a nationality, e.g. "Urgent hiring Vietnamese Tech Talents".
+# Needs a hiring noun right after it, so "Mexican food" or "Indian Ocean" don't count.
+NATIONALITY_HIRING_RE = re.compile(
+    r"\b(?:Vietnamese|Filipino|Indonesian|Pakistani|Bangladeshi|Nigerian|Kenyan|Egyptian|Indian|Polish|"
+    r"Romanian|Ukrainian|Brazilian|Argentinian|Colombian|Mexican)\s+(?:tech\s+|IT\s+|software\s+)?"
+    r"(?:talents?|engineers?|developers?|candidates?|nationals?)\b",
+    re.I,
+)
+# A post written in French, German, Dutch, Spanish or Portuguese: four
+# different common words of one language. English posts rarely use even two.
+_LANGUAGE_WORDS = (
+    "nous|une|pour|avec|vous|notre|dans|équipe|recrutons",  # French
+    "wir|und|für|mit|suchen|unser|eine|ist",  # German
+    "wij|zijn|het|een|voor|onze|zoeken",  # Dutch
+    "estamos|buscando|para|nuestro|equipo|con|una",  # Spanish
+    "estamos|vaga|nossa|nosso|equipe|para|uma",  # Portuguese
+)
+_LANGUAGE_RES = tuple(re.compile(rf"(?<!\w)(?:{words})(?!\w)", re.I) for words in _LANGUAGE_WORDS)
+
+
+def _non_english(text: str) -> bool:
+    return any(len({m.lower() for m in rx.findall(text)}) >= 4 for rx in _LANGUAGE_RES)
 # "JOIN US" / "with US" in capitals is a pronoun, not a country.
 PRONOUN_US_RE = re.compile(r"\b(?:JOIN|WITH|CONTACT|ABOUT|TO|FOR|FOLLOW|WORK WITH) US\b")
 NON_US_TOKENS_CS = ("UK", "UAE", "EMEA", "APAC", "LATAM", "EU", "ANZ")
@@ -111,6 +144,12 @@ def classify_location(text: str) -> str:
     # ", IN" / ", DE" are also country codes, so they don't outweigh a named foreign city.
     if US_STATE_ABBREV_RE.search(text) and not non_us:
         return "us"
-    if non_us or NON_US_TERMS_RE.search(text):
+    if (
+        non_us
+        or NON_US_TERMS_RE.search(text)
+        or NON_LATIN_RE.search(text)
+        or NATIONALITY_HIRING_RE.search(text)
+        or _non_english(text)
+    ):
         return "non-us"
     return "unknown"

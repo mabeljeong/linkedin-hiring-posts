@@ -77,7 +77,10 @@ so alternating halves the load without missing anything.
   is about hiring for it ("my team at X", "X is hiring"). A passing mention,
   such as "5 years of X experience", doesn't count.
 - It's US-based, judged from places in the post, the headline and any attached
-  job card (`US_FILTER=soft|strict|off`).
+  job card (`US_FILTER=soft|strict|off`). With no place named, a post still
+  counts as non-US if it's written in another language or script, uses Indian
+  hiring jargon ("immediate joiners"), or hires people of a nationality
+  ("hiring Vietnamese tech talent").
 
 Agency searches are the exception: a post from a recruiter whose headline
 names the agency may be for a client, a contract role, or a list of open
