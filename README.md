@@ -48,12 +48,14 @@ Task Scheduler (6am / 1pm)
 ("Stripe" OR "Airbnb" OR "Netflix" OR "Spotify") hiring ("machine learning" OR "evals" OR "AI quality")
 ```
 
-Recruiting agencies listed in `AGENCIES` in `config.py` (Harnham and Robert
-Half) get their own search, without the word "hiring", because their
-recruiters write "my client is looking for…" or "I'm recruiting for…":
+Recruiting agencies listed in `AGENCIES` in `config.py` (Harnham, Robert
+Half, INSPYR Solutions and Danta Technologies) get their own searches, three
+agencies per search, without the word "hiring", because their recruiters write
+"my client is looking for…" or "I'm recruiting for…":
 
 ```
-("Harnham" OR "Robert Half") ("data scientist" OR "data engineer" OR "analytics engineer" OR "data analyst")
+("Harnham" OR "Robert Half" OR "INSPYR") ("data scientist" OR "data engineer" OR "analytics engineer" OR "data analyst")
+("Danta") ("data scientist" OR "data engineer" OR "analytics engineer" OR "data analyst")
 ```
 
 Six generic searches also run every time, such as
@@ -75,14 +77,18 @@ so alternating halves the load without missing anything.
   is about hiring for it ("my team at X", "X is hiring"). A passing mention,
   such as "5 years of X experience", doesn't count.
 - It's US-based, judged from places in the post, the headline and any attached
-  job card (`US_FILTER=soft|strict|off`).
+  job card (`US_FILTER=soft|strict|off`). With no place named, a post still
+  counts as non-US if it's written in another language or script, uses Indian
+  hiring jargon ("immediate joiners"), or hires people of a nationality
+  ("hiring Vietnamese tech talent").
 
 Agency searches are the exception: a post from a recruiter whose headline
 names the agency may be for a client, a contract role, or a list of open
-roles, so the agency, contract, job-list and job-seeker checks are skipped.
+roles, so the agency, contract, job-list and job-seeker checks are skipped,
+and an hourly rate ("$50-$65 per hour") isn't taken for gig work.
 "My client is looking for" counts as a hiring phrase. The other checks still
 apply, including target role and US location. These posts appear in the email
-under "Harnham (agency)" or "Robert Half (agency)".
+under the agency's name, such as "Harnham (agency)".
 
 ## Engineering notes
 

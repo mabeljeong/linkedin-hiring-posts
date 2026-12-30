@@ -62,11 +62,14 @@ HIRING_WINDOW = 120  # max characters between the hiring phrase and the role
 
 GIG_RE = re.compile(
     r"\b(?:data )?annotat(?:ion|or)s?\b|\bai (?:trainer|tutor|rater)s?\b|\brubric|"
-    r"\bper (?:hour|task)\b|/\s*(?:hr|hour|task)\b|\bhourly (?:contract|independent)|\bfreelance (?:project|role|opportunit)|"
+    r"\bper task\b|/\s*task\b|\bfreelance (?:project|role|opportunit)|"
     r"\bindependent contractor|\b(?:ai|model) training (?:project|expert)|\breferral (?:link|bonus)|"
     r"\btalent network\b|\bcrowd ?work",
     re.I,
 )
+# Hourly pay: gig work in most posts, but an ordinary contract rate from an
+# agency recruiter ("$50-$65 per hour, W2"), so agency posts skip this check.
+HOURLY_RE = re.compile(r"\bper hour\b|/\s*(?:hr|hour)\b|\bhourly (?:contract|independent)", re.I)
 # These mostly appear in gig referrals; their own staff name them in the headline.
 GIG_PLATFORM_RE = re.compile(r"\b(?:mercor|micro1|alignerr|oouraa|outlier ai)\b", re.I)
 AGENCY_HEADLINE_RE = re.compile(
@@ -139,6 +142,8 @@ def reject_reason(post: Post, agency: bool = False) -> str:
     """
     headline, text = _norm(post.headline), _norm(post.text)
     if GIG_RE.search(f"{headline} {text}"):
+        return "gig work"
+    if not agency and HOURLY_RE.search(f"{headline} {text}"):
         return "gig work"
     if GIG_PLATFORM_RE.search(text) and not GIG_PLATFORM_RE.search(headline):
         return "gig work"
